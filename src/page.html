@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Where your computer time went, and what your AI worked on">
+<title>Chronolabe</title>
+<link rel="stylesheet" href="/page.css">
+<script src="/kernel.js" defer></script>
+<script src="/page.js" defer></script>
+<script src="/astrolabe.js" type="module"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="logo" href="/" aria-label="Chronolabe, today">
+    <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13.5" r="8"/><circle cx="12" cy="3" r="1.8"/><path d="M12 13.5 16.5 9"/></svg>
+    Chronolabe
+  </a>
+  <nav id="nav" aria-label="Period"></nav>
+</header>
+<main id="main" aria-busy="true">
+  <div class="top">
+    <div>
+      <h1 id="title" aria-live="polite">Reading your day</h1>
+      <dl class="clocks">
+        <div><dt><i class="key you"></i>You were active</dt><dd id="you">0m</dd></div>
+        <div><dt><i class="key ai"></i>Your AI worked</dt><dd id="ai">0m</dd></div>
+      </dl>
+      <p id="note" class="soft"></p>
+      <button type="button" id="retry" hidden>Try again</button>
+    </div>
+    <figure class="dial">
+      <div id="stage"></div>
+      <figcaption>
+        <div class="hour"><b id="hour">0m</b><span id="hourai"></span><span id="houryou"></span></div>
+        <p id="hourwork" class="soft"></p>
+        <input id="scrub" type="range" min="0" max="23" step="1" aria-label="Hour of the day">
+        <p class="soft small">Each post is one hour of AI work. Midnight is at the back, noon at the front. A dot on the rim marks an hour you were active.</p>
+      </figcaption>
+    </figure>
+  </div>
+
+  <section>
+    <h2 id="linetitle">The day</h2>
+    <p class="soft keys"><span><i class="key you"></i>You, or you beside the AI</span><span><i class="key ai"></i>AI working</span></p>
+    <div id="lines"></div>
+  </section>
+
+  <div class="pair">
+    <section>
+      <h2>Your apps</h2>
+      <p class="soft">The app in front while you were active</p>
+      <div id="apps"></div>
+    </section>
+    <section>
+      <h2>You and the AI</h2>
+      <p class="soft">What you were doing while it worked</p>
+      <div id="split"></div>
+      <h3>How its work started</h3>
+      <div id="starts"></div>
+      <p id="small" class="soft small"></p>
+    </section>
+  </div>
+
+  <section>
+    <h2>What the AI worked on</h2>
+    <p class="soft">Open a project to see its tasks. If a type is wrong, correct it there.</p>
+    <div id="proof"></div>
+    <div id="projects"></div>
+  </section>
+  <p class="soft small foot">Your record stays on this Mac. File contents and messages are never saved.</p>
+</main>
+</body>
+</html>

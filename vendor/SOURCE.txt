@@ -1,0 +1,7 @@
+aw_transform/heartbeats.py and aw_transform/flood.py are unmodified copies from
+https://github.com/ActivityWatch/aw-core at commit 68fdb7feaf0e258fd0b99ff6aec1efa0469754c0,
+licensed under MPL-2.0 (see LICENSE-MPL-2.0.txt). If you change them, publish the changed files.
+aw_core/models.py is Chronolabe's own small stand-in for the Event class they import.
+
+hairline/kernel.js is an unmodified copy of the drawing engine from Hairline by Lucas Marques,
+licensed under MIT (see hairline/LICENSE).
