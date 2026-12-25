@@ -11,13 +11,14 @@ APP = os.path.expanduser("~/Applications/Chronolabe.app")
 AGENT = os.path.expanduser("~/Library/LaunchAgents/%s.plist" % NAME)
 LOG = os.path.expanduser("~/Library/Logs/Chronolabe.log")
 BINARY = os.path.join(APP, "Contents", "MacOS", "Chronolabe")
+ICON = os.path.join(HERE, "..", "assets", "icon.icns")
 DOMAIN = "gui/%d" % os.getuid()
 
 
 def info(script):
     why = "Chronolabe notices which project files change, by name and time. It never opens them."
     return dict(CFBundleIdentifier=NAME, CFBundleName="Chronolabe", CFBundleExecutable="Chronolabe",
-                CFBundlePackageType="APPL", CFBundleShortVersionString="0.1", LSUIElement=True,
+                CFBundlePackageType="APPL", CFBundleShortVersionString="0.1", LSUIElement=True, CFBundleIconFile="icon",
                 NSDocumentsFolderUsageDescription=why, NSDesktopFolderUsageDescription=why,
                 NSDownloadsFolderUsageDescription=why, ChronolabePython=sys.executable, ChronolabeScript=script)
 
@@ -43,9 +44,12 @@ def _ours():
 
 def _build(script):
     source, plist = os.path.join(HERE, "app.swift"), os.path.join(APP, "Contents", "Info.plist")
-    if _read(plist) == info(script) and os.path.exists(BINARY) and os.path.getmtime(BINARY) >= os.path.getmtime(source):
+    if _read(plist) == info(script) and os.path.exists(BINARY) \
+            and os.path.getmtime(BINARY) >= max(os.path.getmtime(source), os.path.getmtime(ICON)):
         return  # a rebuilt app is a new app to macOS, and it would ask for access again
     os.makedirs(os.path.dirname(BINARY), exist_ok=True)
+    os.makedirs(os.path.join(APP, "Contents", "Resources"), exist_ok=True)
+    shutil.copyfile(ICON, os.path.join(APP, "Contents", "Resources", "icon.icns"))
     with open(plist, "wb") as f:
         plistlib.dump(info(script), f)
     subprocess.run(["swiftc", "-O", source, "-o", BINARY], check=True)

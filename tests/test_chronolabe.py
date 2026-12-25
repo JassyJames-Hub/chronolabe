@@ -1,6 +1,8 @@
 """Run: python3 tests/test_chronolabe.py"""
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -9,6 +11,7 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import activity
 import ai_logs
+import categories
 import files
 import login
 import overlap
@@ -61,6 +64,56 @@ class Activity(unittest.TestCase):
         got = self.totals()
         self.assertAlmostEqual(got["Claude"], 5, 3)
         self.assertAlmostEqual(got[activity.AWAY], 5, 3)
+
+
+    def test_titles_sites_and_files(self):
+        def at(t, app, title, document="", idle=0):
+            self.rec.add(dict(sample(t, app, idle), title=title, document=document))
+        for t in range(1000, 1101, 5):
+            at(t, "Google Chrome", "(%d) A chat" % t, "https://me:pw@www.chatgpt.com/c/1?token=secret#x")
+        for t in range(1105, 1201, 5):
+            at(t, "Cursor", "a b.py", "file:///code/a%20b.py")
+        self.rec.add(sample(1205, "Safari"))  # a window we may not know: only the app
+        for t in range(1210, 1500, 5):
+            at(t, "Notes", "List", idle=t - 1210)  # you left at 1210
+        got = overlap.opened(activity.details(self.db, 0, 2000), overlap.clocks(activity.sessions(self.db, 0, 2000), [])[0])
+        self.assertEqual([(g["name"], g["items"][0]["name"], g["items"][0]["where"]) for g in got["sites"]],
+                         [("chatgpt.com", "A chat", "www.chatgpt.com/c/1")])
+        self.assertEqual([(g["name"], g["items"][0]["name"]) for g in got["windows"]], [("Cursor", "a b.py"), ("Notes", "List")])
+        self.assertLess(got["windows"][1]["seconds"], activity.PULSE)  # not the minutes you were away
+        self.assertAlmostEqual(got["sites"][0]["seconds"], 102.5, 3)
+        self.assertNotIn("secret", str(self.db.execute("SELECT * FROM detail").fetchall()))
+
+    def test_the_watcher_only_reads(self):
+        with open(os.path.join(os.path.dirname(ai_logs.__file__), "watch.swift")) as f:
+            code = f.read()
+        for word in ("SetAttributeValue", "PerformAction", "CGEventPost", ".post(", "AppleScript", "SBApplication", "URLSession"):
+            self.assertNotIn(word, code)
+
+
+    def test_ai_websites_and_single_records(self):
+        for t in range(1000, 1301, 5):
+            url = "https://chatgpt.com/c/1" if t < 1100 else "https://notchatgpt.com/" if t < 1200 else ""
+            self.rec.add(dict(sample(t, "Google Chrome"), title="Page" if url else "", document=url))
+        seen, opened = activity.sessions(self.db, 0, 2000), activity.details(self.db, 0, 2000)
+        turn = dict(key="k", tool="Codex", title="Fix it", project="shop", project_guess=False, trigger="you", waiting=0,
+                    uncertain=0, work=[[1050, 1060], [1090, 1100]], evidence="none", areas={})
+        r = overlap.report(seen, [turn], {}, 0, 2000, opened)
+        self.assertEqual([(n, round(s)) for n, s in r["ai_sites"]], [("chatgpt.com", 98)])
+        self.assertAlmostEqual(sum(a["seconds"] for a in r["apps"]), 300, 3)  # moved, not counted twice
+        self.assertEqual(categories.of("chatgpt.com", {}), "AI tools")
+        rows = overlap.records(seen, opened, [turn], 0, 2000)
+        self.assertAlmostEqual(sum(x["seconds"] for x in rows if x["who"] == "you"), 300, 3)
+        self.assertEqual([(x["name"], x["what"], x["seconds"]) for x in rows if x["who"] == "ai"], [("Codex", "Fix it", 20)])
+
+    @unittest.skipUnless(shutil.which("swiftc"), "needs Apple's command line tools")
+    def test_private_windows_are_not_kept(self):
+        binary = os.path.join(self.dir.name, "watch")
+        subprocess.run(["swiftc", os.path.join(os.path.dirname(ai_logs.__file__), "watch.swift"), "-o", binary], check=True)
+        titles = ["A - B - Google Chrome", "A - Google Chrome \u2013 Work", "A - Google Chrome - Work", "A - Google Chrome (Incognito)",
+                  "A - Google Chrome (anonym)", "A - Google Chrome - Work (Incognito)", "A - Google Chrome \u2013 (x)", "A", ""]
+        got = subprocess.run([binary, "--check"] + titles, check=True, stdout=subprocess.PIPE, universal_newlines=True).stdout
+        self.assertEqual(got.splitlines(), ["A - B", "A", "A"] + ["(not kept)"] * 6)
 
 
 class Logs(unittest.TestCase):
@@ -162,6 +215,32 @@ class Files(unittest.TestCase):
         self.assertEqual(got, {"one": ("edited", {"UI": 1}), "two": ("edited", {"Backend": 1}),
                                "logged": ("edited", {"Docs": 1, "Backend": 1}), "nothing": ("none", {}),
                                "before": ("guessed", {"Docs": 1})})
+
+
+class Categories(unittest.TestCase):
+    def test_your_choice_wins(self):
+        self.assertEqual(categories.of("safari", {}), "Web")
+        self.assertEqual(categories.of("Safari", {"Safari": "Building"}), "Building")
+        self.assertEqual(categories.of("Some New App", {}), categories.UNSORTED)
+
+
+class Strip(unittest.TestCase):
+    def test_days_and_the_period_before(self):
+        import chronolabe
+        with tempfile.TemporaryDirectory() as home:
+            db = activity.connect(os.path.join(home, "t.db"))
+            for back in (0, 1, 2):  # ten minutes of work just after midnight, three days running
+                t = chronolabe.midnight(back).timestamp()
+                db.execute("INSERT INTO activity(start,end,app) VALUES(?,?,?)", (t, t + 600 * (back + 1), "Claude"))
+            db.commit()
+            db.close()
+            for where, name, value in ((chronolabe, "DB", os.path.join(home, "t.db")), (ai_logs, "HOME", home)):
+                self.addCleanup(setattr, where, name, getattr(where, name))
+                setattr(where, name, value)
+            got = chronolabe.strip(1, 1)
+        self.assertEqual(len(got["days"]), chronolabe.STRIP)
+        self.assertEqual([d["you"] for d in got["days"][-4:-1]], [None, 1800, 1200])
+        self.assertEqual(got["before"]["you"], 1800)
 
 
 class Login(unittest.TestCase):

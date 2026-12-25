@@ -19,12 +19,15 @@
   <nav id="nav" aria-label="Period"></nav>
 </header>
 <main id="main" aria-busy="true">
+  <div class="strip" role="group" aria-label="Choose a day">
+    <button type="button" id="older" aria-label="Earlier">‹</button><div id="days"></div><button type="button" id="newer" aria-label="Later">›</button>
+  </div>
   <div class="top">
     <div>
       <h1 id="title" aria-live="polite">Reading your day</h1>
       <dl class="clocks">
-        <div><dt><i class="key you"></i>You were active</dt><dd id="you">0m</dd></div>
-        <div><dt><i class="key ai"></i>Your AI worked</dt><dd id="ai">0m</dd></div>
+        <div><dt><i class="key you"></i>You were active</dt><dd id="you">0m</dd><dd id="youwas" class="soft was"></dd></div>
+        <div><dt><i class="key ai"></i>Your AI worked</dt><dd id="ai">0m</dd><dd id="aiwas" class="soft was"></dd></div>
       </dl>
       <p id="note" class="soft"></p>
       <button type="button" id="retry" hidden>Try again</button>
@@ -49,18 +52,27 @@
   <div class="pair">
     <section>
       <h2>Your apps</h2>
-      <p class="soft">The app in front while you were active</p>
+      <p class="soft">The app in front while you were active, by category. Open one to see its apps or move them.</p>
       <div id="apps"></div>
     </section>
     <section>
       <h2>You and the AI</h2>
       <p class="soft">What you were doing while it worked</p>
       <div id="split"></div>
+      <h3>AI websites you used</h3>
+      <div id="aisites"></div>
       <h3>How its work started</h3>
       <div id="starts"></div>
       <p id="small" class="soft small"></p>
     </section>
   </div>
+
+  <section id="open">
+    <h2>What you had open</h2>
+    <p id="openstate" class="soft"></p>
+    <div id="openlists" class="pair"></div>
+    <p id="openbuttons" class="buttons"></p>
+  </section>
 
   <section>
     <h2>What the AI worked on</h2>
@@ -68,7 +80,17 @@
     <div id="proof"></div>
     <div id="projects"></div>
   </section>
-  <p class="soft small foot">Your record stays on this Mac. File contents and messages are never saved.</p>
+  <section>
+    <details id="records">
+      <summary><h2>Every record</h2></summary>
+      <p class="soft">Everything Chronolabe noted for this period, newest first</p>
+      <input id="find" type="search" placeholder="Search app, title, site or project" aria-label="Search the records">
+      <p id="found" class="soft small" aria-live="polite"></p>
+      <ol id="rows"></ol>
+      <button type="button" id="more" hidden>Show more</button>
+    </details>
+  </section>
+  <p class="soft small foot">Your record stays on this Mac. Chronolabe only reads. It never saves messages, page text or what is inside your files.</p>
 </main>
 </body>
 </html>
