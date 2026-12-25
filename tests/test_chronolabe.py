@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 import activity
 import ai_logs
 import files
+import login
 import overlap
 
 
@@ -143,6 +144,11 @@ class Files(unittest.TestCase):
         self.put("two/b.css", now)
         self.assertEqual(sorted(self.seen()), ["app/a.ts", "two/b.css"])  # the burst hides app's second change
 
+    def test_a_folder_we_cannot_read_is_an_error(self):
+        with self.assertRaises(OSError):
+            files.scan(self.db, [os.path.join(self.root, "gone")])
+        self.assertEqual(files.changes(self.db, 0), ([], float("inf")))  # not counted as watching
+
     def turn(self, key, a, b, names=(), evidence="guessed", edited=()):
         return dict(key=key, start=a, work=[[a, b]], all_projects=["p"], names=list(names), edited_names=list(edited),
                     evidence=evidence, areas={"Docs": 1})
@@ -156,6 +162,17 @@ class Files(unittest.TestCase):
         self.assertEqual(got, {"one": ("edited", {"UI": 1}), "two": ("edited", {"Backend": 1}),
                                "logged": ("edited", {"Docs": 1, "Backend": 1}), "nothing": ("none", {}),
                                "before": ("guessed", {"Docs": 1})})
+
+
+class Login(unittest.TestCase):
+    def test_another_app_with_our_name_is_left_alone(self):
+        with tempfile.TemporaryDirectory() as home:
+            old, login.APP = login.APP, os.path.join(home, "Chronolabe.app")
+            self.addCleanup(setattr, login, "APP", old)
+            os.mkdir(login.APP)
+            with self.assertRaises(SystemExit):
+                login.off()
+            self.assertTrue(os.path.exists(login.APP))
 
 
 class Together(unittest.TestCase):

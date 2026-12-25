@@ -45,6 +45,8 @@ def walk(roots):
 
 
 def scan(db, roots=ROOTS):
+    for r in roots:
+        os.listdir(r)  # a folder we may not read must be an error, not "nothing changed"
     now = time.time()
     row = db.execute("SELECT last FROM scan").fetchone()
     known = dict(db.execute("SELECT path,mtime FROM file_state"))

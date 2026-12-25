@@ -2,8 +2,10 @@
 
 First run:  python3 src/chronolabe.py ~/code     (the folder that holds your projects; Mac only)
 After that: python3 src/chronolabe.py            (Ctrl+C stops it)
+Start at login: python3 src/chronolabe.py --at-login    (undo it with --not-at-login)
 Then open the address it prints. Everything stays in the data folder on this Mac.
 """
+import errno
 import hmac
 import json
 import os
@@ -20,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 import activity
 import ai_logs
 import files
+import login
 import overlap
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -71,14 +74,24 @@ def record():
 
 
 def watch_files():
-    db = activity.connect(DB)
+    db, said = activity.connect(DB), None
     while True:
         try:
             files.scan(db)
+            said = None
         except Exception as e:  # keep watching: one bad scan must not end the day's record
             db.rollback()
-            print("Could not check project files:", e, file=sys.stderr)
+            if str(e) != said:
+                said = str(e)
+                print("Could not check project files:", e, file=sys.stderr)
         time.sleep(15)
+
+
+def follow_app():
+    """Started at login: if the app around us is gone, stop too, so macOS can start both again."""
+    while os.getppid() != 1:
+        time.sleep(5)
+    os._exit(1)
 
 
 def build(days, back):
@@ -163,16 +176,37 @@ class Page(BaseHTTPRequestHandler):
         self.reply(200, "{}")
 
 
+def address():
+    return "http://127.0.0.1:%d/?k=%s" % (PORT, token())
+
+
 if __name__ == "__main__":
+    given = sys.argv[1:]
+    flag = given.pop(0) if given and given[0].startswith("-") else None
+    if flag not in (None, "--at-login", "--not-at-login"):
+        sys.exit(__doc__)
+    if flag == "--not-at-login":
+        login.off()
+        sys.exit()
     os.makedirs(DATA, mode=0o700, exist_ok=True)
-    ai_logs.set_roots(folders(sys.argv[1:]))
+    ai_logs.set_roots(folders(given))
+    if flag == "--at-login":
+        login.on(os.path.abspath(__file__))
+        sys.exit()
     db = activity.connect(DB)
     files.prepare(db)
     db.close()
-    server = ThreadingHTTPServer(("127.0.0.1", PORT), Page)  # fails here if Chronolabe already runs
-    for job in (record, watch_files):
+    try:
+        server = ThreadingHTTPServer(("127.0.0.1", PORT), Page)
+    except OSError as e:
+        if e.errno != errno.EADDRINUSE:
+            raise
+        print("Open it here:", address())
+        sys.exit("Chronolabe already runs.")
+    at_login = os.environ.get("XPC_SERVICE_NAME") == login.NAME
+    for job in (record, watch_files) + ((follow_app,) if at_login else ()):
         threading.Thread(target=job, daemon=True).start()
-    print("Chronolabe is running: http://127.0.0.1:%d/?k=%s" % (PORT, token()), flush=True)
+    print("Chronolabe is running:", address(), flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

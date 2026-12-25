@@ -20,6 +20,18 @@ python3 src/chronolabe.py ~/code
 
 Replace `~/code` with the folder that holds your projects, one per subfolder. Then open the address it prints. Next time, `python3 src/chronolabe.py` is enough. It records while it runs; Ctrl+C stops it.
 
+## Start it when you log in
+
+```bash
+python3 src/chronolabe.py --at-login
+```
+
+This builds a small Chronolabe app on your Mac, in the Applications folder in your home folder. It keeps recording in the background and starts again after a crash. Open the app to see your day.
+
+If your projects are in Documents, Desktop or Downloads, your Mac asks once whether Chronolabe may use that folder. It needs this to notice which files change. If you move the Chronolabe folder, run the command again.
+
+To switch it off: `python3 src/chronolabe.py --not-at-login`. Your record stays.
+
 ## What it reads and saves
 
 Chronolabe makes no internet connections. Its page is served only to your own Mac, behind a private key.
